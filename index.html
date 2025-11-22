@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SOS Pánico</title>
+  <style>
+    :root{--bg:#0d3b53;--muted:#93c5fd;--accent:#ef4444;--accent-pressed:#f59e0b;--card:#071025}
+    body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);color:#f8fafc;font-family:Inter, Arial, sans-serif}
+    header{position:absolute;top:16px;left:16px}
+    a{color:var(--muted);text-decoration:none;margin-right:12px}
+    #mainCard{display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.05));box-shadow:0 8px 40px rgba(2,6,23,0.6);min-width:320px}
+    #sosButton{width:220px;height:220px;border-radius:50%;background:var(--accent);color:#fff;font-size:36px;font-weight:700;border:none;box-shadow:0 0 40px rgba(239,68,68,0.45);cursor:pointer}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+    button.small{padding:10px 12px;border-radius:10px;border:none;cursor:pointer;background:#2563eb;color:#fff}
+    #status{margin-top:6px;font-size:15px;color:#cbd5e1}
+    #voicePlayer{margin-top:6px}
+    select,input{padding:8px;border-radius:8px;border:1px solid #122033;background:#071229;color:#fff}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">Principal</a>
+    <a href="/configuracion">Configuración</a>
+    <a id="authLink" href="/login">Ingresar</a>
+  </header>
+
+  <div id="mainCard" role="main" aria-labelledby="sosLabel">
+    <h1 id="sosLabel">SOS Pánico</h1>
+
+    <button id="sosButton" aria-label="Botón SOS">SOS</button>
+
+    <div class="controls">
+      <select id="contactSelect" aria-label="Seleccionar contacto"></select>
+      <select id="actionSelect" aria-label="Acción">
+        <option value="sms">Enviar SMS</option>
+        <option value="whatsapp">Enviar WhatsApp</option>
+        <option value="call">Llamada</option>
+      </select>
+      <select id="voiceSelect" aria-label="Seleccionar voz"></select>
+      <button id="triggerAction" class="small">Enviar acción</button>
+      <button id="breathButton" class="small">Ejercicio respiración</button>
+    </div>
+
+    <div id="status">Estado: esperando</div>
+
+    <div id="voicePlayer" class="hidden">
+      <audio id="voiceAudio" controls></audio>
+    </div>
+  </div>
+
+  <script>
+    const sosButton = document.getElementById("sosButton");
+    const status = document.getElementById("status");
+    const contactSelect = document.getElementById("contactSelect");
+    const actionSelect = document.getElementById("actionSelect");
+    const triggerAction = document.getElementById("triggerAction");
+    const breathButton = document.getElementById("breathButton");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const voicePlayer = document.getElementById("voicePlayer");
+    const voiceAudio = document.getElementById("voiceAudio");
+    const authLink = document.getElementById("authLink");
+
+    let startTime = null;
+
+    // Inicializa UI: carga contactos y voces. Si el usuario no está autenticado, las respuestas serán {}, el backend debe redirigir.
+    async function init(){
+      await loadAuthState();
+      await loadContacts();
+      await loadVoices();
+    }
+
+    async function loadAuthState(){
+      // Intenta obtener perfil para saber si hay sesión
+      try {
+        const res = await fetch("/api/get-profile");
+        if (res.status === 200){
+          const data = await res.json();
+          if (Object.keys(data).length) {
+            authLink.href = "/logout";
+            authLink.textContent = "Cerrar sesión";
+            return;
+          }
+        }
+      } catch(e){}
+      authLink.href = "/login";
+      authLink.textContent = "Ingresar";
+    }
+
+    async function loadContacts(){
+      contactSelect.innerHTML = "";
+      try {
+        const res = await fetch("/api/contacts");
+        if (res.status === 200) {
+          const list = await res.json();
+          if (!list.length){
+            const opt = document.createElement("option");
+            opt.value = ""; opt.textContent = "Sin contactos (configúralos)";
+            contactSelect.appendChild(opt);
+            return;
+          }
+          list.forEach(c=>{
+            const opt = document.createElement("option");
+            opt.value = c.id;
+            opt.textContent = `${c.first_name} ${c.last_name} — ${c.phone}`;
+            contactSelect.appendChild(opt);
+          });
+        } else {
+          contactSelect.innerHTML = "<option>Inicia sesión para usar contactos</option>";
+        }
+      } catch(e){
+        contactSelect.innerHTML = "<option>Error cargando contactos</option>";
+      }
+    }
+
+    async function loadVoices(){
+      voiceSelect.innerHTML = "";
+      const defaultOpt = document.createElement("option");
+      defaultOpt.value = "";
+      defaultOpt.textContent = "Usar voz del navegador / audios por defecto";
+      voiceSelect.appendChild(defaultOpt);
+      try {
+        const res = await fetch("/api/voices");
+        if (res.status === 200) {
+          const list = await res.json();
+          list.forEach(v=>{
+            const opt = document.createElement("option");
+            opt.value = v.id || v.filename;
+            opt.dataset.filename = v.filename;
+            opt.textContent = v.label || v.filename;
+            voiceSelect.appendChild(opt);
+          });
+        } else {
+          const opt2 = document.createElement("option");
+          opt2.textContent = "Inicia sesión para cargar voces";
+          voiceSelect.appendChild(opt2);
+        }
+      } catch(e){
+        const opt2 = document.createElement("option");
+        opt2.textContent = "Error cargando voces";
+        voiceSelect.appendChild(opt2);
+      }
+    }
+
+    // Registrar duración de episodio
+    async function logDuration(duration){
+      try {
+        await fetch("/api/log-episode", {
+          method:"POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ duration })
+        });
+      } catch(e){
+        console.error("logDuration error", e);
+      }
+    }
+
+    sosButton.addEventListener("click", async () => {
+      if (!startTime){
+        startTime = Date.now();
+        status.textContent = "Ataque en curso... vuelve a presionar para detener.";
+        sosButton.style.background = "#f59e0b";
+      } else {
+        const endTime = Date.now();
+        const duration = Math.round((endTime - startTime) / 1000);
+        startTime = null;
+        status.textContent = `Duración registrada: ${duration} s`;
+        sosButton.style.background = "#ef4444";
+        await logDuration(duration);
+      }
+    });
+
+    // Envía acción (sms/whatsapp/call)
+    async function performAction(action){
+      const contactId = contactSelect.value;
+      if (!contactId){ alert("Selecciona un contacto en configuración"); return; }
+      // Si seleccionó una voz, reproducirla antes de notificar (opcional)
+      const voiceOpt = voiceSelect.selectedOptions[0];
+      if (voiceOpt && voiceOpt.dataset.filename){
+        const file = voiceOpt.dataset.filename;
+        voiceAudio.src = `/voices/${file}`;
+        voicePlayer.classList.remove("hidden");
+        await voiceAudio.play().catch(()=>{});
+      }
+      status.textContent = `Solicitando: ${action}...`;
+      try {
+        const res = await fetch("/api/sos-action", {
+          method:"POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ action, contact_id: Number(contactId), message: "Necesito ayuda. Estoy teniendo un ataque de pánico." })
+        });
+        const data = await res.json();
+        if (data.error) {
+          status.textContent = `Error: ${data.error}`;
+        } else {
+          status.textContent = `Acción solicitada: ${data.action} → ${data.to}`;
+        }
+      } catch(e){
+        status.textContent = "Error solicitando acción";
+        console.error(e);
+      }
+    }
+
+    triggerAction.addEventListener("click", ()=> performAction(actionSelect.value));
+
+    // Ejercicio de respiración: usa audio subido o speechSynthesis como fallback
+    breathButton.addEventListener("click", async ()=>{
+      const voiceOpt = voiceSelect.selectedOptions[0];
+      if (voiceOpt && voiceOpt.dataset.filename) {
+        const file = voiceOpt.dataset.filename;
+        voiceAudio.src = `/voices/${file}`;
+        voicePlayer.classList.remove("hidden");
+        voiceAudio.play().catch(()=>{});
+        return;
+      }
+      const script = [
+        "Vamos a hacer un ejercicio de respiración.",
+        "Inhala profundamente contando cuatro.",
+        "Mantén el aire contando cuatro.",
+        "Exhala lentamente contando seis.",
+        "Repite este ciclo varias veces hasta sentir calma."
+      ].join(" ");
+      if ('speechSynthesis' in window){
+        const utter = new SpeechSynthesisUtterance(script);
+        const voices = window.speechSynthesis.getVoices();
+        const es = voices.find(v=>v.lang && v.lang.startsWith("es"));
+        if (es) utter.voice = es;
+        utter.rate = 0.95;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utter);
+      } else {
+        alert("No hay audio disponible y tu navegador no soporta síntesis de voz.");
+      }
+    });
+
+    // Inicio
+    init();
+  </script>
+</body>
+</html>

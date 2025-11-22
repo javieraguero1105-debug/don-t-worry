@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ingresar - Don't Worry</title>
+  <style>
+    :root{
+      --bg:#0d3b53;
+      --card:#0d3b53;
+      --muted:#93c5fd;
+      --accent:#44A7C6;
+      --accent-strong:#ef4444;
+      --text:#eef6ff;
+      --input-bg:#0d3b53;
+      --input-border:#0d3b53;
+      --radius:12px;
+      font-family:Inter, Arial, sans-serif;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:28px}
+    .card{width:100%;max-width:420px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.04));padding:22px;border-radius:16px;box-shadow:0 12px 40px rgba(2,6,23,0.6)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+    .brand img{width:400px;height:400px;align-items:center}
+    .brand h1{font-size:20px;margin:0;color:var(--text);line-height:1}
+    .brand p{margin:0;font-size:12px;color:rgba(238,246,255,0.8)}
+    h2{color:var(--accent);margin:12px 0 6px 0}
+    label{display:block;font-weight:600;margin-top:10px;font-size:13px}
+    input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);margin-top:6px;box-sizing:border-box}
+    button.primary{width:100%;margin-top:14px;padding:12px;border-radius:10px;border:none;background:var(--accent);color:#032033;font-weight:700;cursor:pointer}
+    .links{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+    a.link{color:var(--muted);text-decoration:none}
+    .small-muted{font-size:12px;color:rgba(238,246,255,0.7);margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="main">
+      <!-- Logo: coloca el archivo del logo en static/logo.png -->
+      <div class="brand">
+        <img src="/static/logo.png" alt="don't worry logo" />
+        <div>
+          <h1></h1>
+          <p></p>
+        </div>
+      </div>
+
+      <h2>Ingresar</h2>
+
+      <form method="post" action="/login">
+        <label for="username">Usuario o email</label>
+        <input id="username" name="username" required />
+
+        <label for="password">Contraseña</label>
+        <input id="password" name="password" type="password" required />
+
+        <div class="small-muted">Si olvidaste tu contraseña, contacta al administrador.</div>
+
+        <button class="primary" type="submit">Ingresar</button>
+      </form>
+
+      <div class="links">
+        <span class="note">¿No tienes cuenta?</span>
+        <a class="link" href="/register">Crear cuenta</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

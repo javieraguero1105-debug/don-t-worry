@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Configuración - SOS Pánico</title>
+  <style>
+    :root{--bg:#0d3b53;--card:#0d3b53;--accent:#3b82f6;--danger:#ef4444}
+    body{margin:0;min-height:100vh;background:var(--bg);color:#e6eef8;font-family:Inter, Arial, sans-serif;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+    .card{background:var(--card);padding:20px;border-radius:12px;width:100%;max-width:980px;box-shadow:0 10px 40px rgba(2,6,23,0.6)}
+    h2{margin:0 0 12px 0}
+    label{display:block;margin-top:10px;font-weight:600}
+    input,select{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid #132235;background:#071229;color:#fff}
+    .row{display:flex;gap:10px}
+    .col{flex:1}
+    button{margin-top:12px;padding:10px 14px;border-radius:8px;border:none;cursor:pointer;background:var(--accent);color:white}
+    .danger{background:var(--danger)}
+    .small{padding:8px 10px;font-size:14px}
+    #map{width:100%;height:260px;border-radius:8px;margin-top:8px;background:#061226}
+    .contacts-list{margin-top:12px}
+    .contact{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:#061731;margin-top:8px}
+    .voices-list{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+    audio{width:260px}
+    a{color:var(--muted);text-decoration:none;margin-right:12px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Configuración de cuenta y perfil</h2>
+
+    <div class="row">
+      <input id="c_first" placeholder="Nombre" />
+      <input id="c_last" placeholder="Apellido" />
+    </div>
+    <div class="row">
+      <input id="c_phone" placeholder="Teléfono" />
+      <input id="c_email" placeholder="Email" />
+    </div>
+
+    <label>Ubicación (usa el botón para obtener tu posición)</label>
+    <div class="row">
+      <input id="latitude" placeholder="Latitud" />
+      <input id="longitude" placeholder="Longitud" />
+      <button id="locBtn" class="small">Obtener ubicación</button>
+    </div>
+    <div id="map" class="hidden"></div>
+
+
+
+    <hr style="margin:18px 0;border-color:#122033" />
+
+    <h3>Contactos de emergencia</h3>
+    <div class="row">
+      <input id="c_first" placeholder="Nombre" />
+      <input id="c_last" placeholder="Apellido" />
+    </div>
+    <div class="row">
+      <input id="c_phone" placeholder="Teléfono" />
+      <input id="c_email" placeholder="Email" />
+    </div>
+    <button id="addContact" class="small">Añadir contacto</button>
+
+    <div class="contacts-list" id="contactsList"></div>
+
+    <hr style="margin:18px 0;border-color:#0d3b53" />
+
+    <h3>Voces disponibles</h3>
+<select id="voiceSelect"></select>
+<audio id="voiceAudio" controls style="margin-top:10px"></audio>
+</div>
+
+
+    <div class="voices-list" id="voicesList"></div>
+
+   <a href="/">Ir a pagina Principal</a>
+
+  </div>
+
+  <script>
+    // Helpers y selectores
+    const first_name = document.getElementById("first_name");
+    const last_name = document.getElementById("last_name");
+    const phone = document.getElementById("phone");
+    const email = document.getElementById("email");
+    const latitude = document.getElementById("latitude");
+    const longitude = document.getElementById("longitude");
+    const locBtn = document.getElementById("locBtn");
+    const saveProfile = document.getElementById("saveProfile");
+    const contactsList = document.getElementById("contactsList");
+    const addContact = document.getElementById("addContact");
+    const c_first = document.getElementById("c_first");
+    const c_last = document.getElementById("c_last");
+    const c_phone = document.getElementById("c_phone");
+    const c_email = document.getElementById("c_email");
+    const voiceFile = document.getElementById("voiceFile");
+    const voiceLabel = document.getElementById("voiceLabel");
+    const uploadVoice = document.getElementById("uploadVoice");
+    const voicesList = document.getElementById("voicesList");
+    const selectedVoice = document.getElementById("selectedVoice");
+    const map = document.getElementById("map");
+    
+async function loadSystemVoices(){
+  const res = await fetch("/api/system-voices");
+  const list = await res.json();
+  voiceSelect.innerHTML = "";
+  list.forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v.filename;
+    opt.textContent = v.label;
+    voiceSelect.appendChild(opt);
+  });
+  if (list.length){
+    voiceAudio.src = `/system-voices/${list[0].filename}`;
+  }
+}
+const voiceSelect = document.getElementById("voiceSelect");
+const voiceAudio = document.getElementById("voiceAudio");
+
+async function loadSystemVoices(){
+  try {
+    const res = await fetch("/system_voices");
+    const list = await res.json();
+    voiceSelect.innerHTML = "";
+    list.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.filename;
+      opt.textContent = v.label;
+      voiceSelect.appendChild(opt);
+    });
+    if (list.length){
+      voiceAudio.src = `/system_voices/${list[0].filename}`;
+    }
+  } catch (err) {
+    console.error("Error cargando voces:", err);
+  }
+}
+
+voiceSelect.addEventListener("change", () => {
+  const file = voiceSelect.value;
+  voiceAudio.src = `/system_voices/${file}`;
+});
+
+loadSystemVoices();
+
+voiceSelect.addEventListener("change", () => {
+  const file = voiceSelect.value;
+  voiceAudio.src = `/system-voices/${file}`;
+});
+
+// Inicializar al cargar la página
+loadSystemVoices();
+
+async function loadSystemVoices(){
+  const res = await fetch("/api/system-voices");
+  const list = await res.json();
+  voiceSelect.innerHTML = "";
+  list.forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v.filename;
+    opt.textContent = v.label;
+    voiceSelect.appendChild(opt);
+  });
+  if (list.length){
+    voiceAudio.src = `/system-voices/${list[0].filename}`;
+  }
+}
+
+voiceSelect.addEventListener("change", () => {
+  const file = voiceSelect.value;
+  voiceAudio.src = `/system-voices/${file}`;
+});
+
+saveVoiceChoice.addEventListener("click", async () => {
+  const selected = voiceSelect.value;
+  const res = await fetch("/api/save-profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ selected_voice_filename: selected })
+  });
+  const data = await res.json();
+  if (data.status === "ok") alert("Voz guardada como predeterminada");
+});
+
+
+    // Cargar perfil y datos del servidor
+    async function loadProfile(){
+      try {
+        const res = await fetch("/api/get-profile");
+        if (res.status !== 200) return;
+        const data = await res.json();
+        if (!Object.keys(data).length) return;
+        first_name.value = data.first_name || "";
+        last_name.value = data.last_name || "";
+        phone.value = data.phone || "";
+        email.value = data.email || "";
+        latitude.value = data.latitude || "";
+        longitude.value = data.longitude || "";
+        // Si el backend guarda selected_voice_id en el perfil, intenta seleccionarlo
+        if (data.selected_voice_id) selectedVoice.value = data.selected_voice_id;
+      } catch(e){ console.error(e); }
+    }
+
+    async function loadContacts(){
+      contactsList.innerHTML = "";
+      try {
+        const res = await fetch("/api/contacts");
+        if (res.status !== 200) { contactsList.innerHTML = "<div>Inicia sesión para gestionar contactos</div>"; return; }
+        const list = await res.json();
+        if (!list.length) contactsList.innerHTML = "<div>No hay contactos añadidos</div>";
+        list.forEach(c=>{
+          const div = document.createElement("div");
+          div.className = "contact";
+          div.innerHTML = `<div><strong>${c.first_name} ${c.last_name}</strong><br/><small>${c.phone} · ${c.email || ""}</small></div>`;
+          const right = document.createElement("div");
+          const del = document.createElement("button");
+          del.className = "small danger";
+          del.textContent = "Eliminar";
+          del.addEventListener("click", async ()=> {
+            await fetch(`/api/contacts/${c.id}`, { method:"DELETE" });
+            loadContacts();
+          });
+          right.appendChild(del);
+          div.appendChild(right);
+          contactsList.appendChild(div);
+        });
+      } catch(e){ contactsList.innerHTML = "<div>Error cargando contactos</div>"; console.error(e); }
+    }
+
+    async function loadVoices(){
+      voicesList.innerHTML = "";
+      selectedVoice.innerHTML = "<option value=''>Usar voz del navegador / audios por defecto</option>";
+      try {
+        const res = await fetch("/api/voices");
+        if (res.status !== 200) {
+          voicesList.innerHTML = "<div>Inicia sesión para subir voces</div>"; return;
+        }
+        const list = await res.json();
+        if (!list.length) voicesList.innerHTML = "<div>No hay voces subidas</div>";
+        list.forEach(v=>{
+          // Lista de reproducción
+          const wrapper = document.createElement("div");
+          wrapper.style.display = "flex"; wrapper.style.gap = "12px"; wrapper.style.alignItems = "center";
+          const label = document.createElement("div");
+          label.style.flex = "1";
+          label.textContent = v.label || v.filename;
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.src = `/voices/${v.filename}`;
+          const choose = document.createElement("button");
+          choose.className = "small";
+          choose.textContent = "Seleccionar";
+          choose.addEventListener("click", async ()=>{
+            selectedVoice.value = v.id || v.filename;
+            // Guardar selección en perfil (backend debe aceptar selected_voice_id)
+            await saveProfileApi({ selected_voice_id: v.id || v.filename });
+            alert("Voz seleccionada como predeterminada");
+          });
+          wrapper.appendChild(label);
+          wrapper.appendChild(audio);
+          wrapper.appendChild(choose);
+          voicesList.appendChild(wrapper);
+
+          // añadir al select de selección
+          const opt = document.createElement("option");
+          opt.value = v.id || v.filename;
+          opt.textContent = v.label || v.filename;
+          selectedVoice.appendChild(opt);
+        });
+      } catch(e){ voicesList.innerHTML = "<div>Error cargando voces</div>"; console.error(e); }
+    }
+
+    async function saveProfileApi(extra = {}){
+      const payload = {
+        first_name: first_name.value,
+        last_name: last_name.value,
+        phone: phone.value,
+        email: email.value,
+        latitude: latitude.value || null,
+        longitude: longitude.value || null,
+        ...extra
+      };
+      try {
+        const res = await fetch("/api/save-profile", {
+          method:"POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch(e){
+        console.error(e);
+        return { error: "error" };
+      }
+    }
+
+    saveProfile.addEventListener("click", async ()=>{
+      const r = await saveProfileApi({ selected_voice_id: selectedVoice.value || null });
+      if (r && r.status === "ok") alert("Perfil guardado");
+      else alert("Error guardando perfil");
+    });
+
+    addContact.addEventListener("click", async ()=>{
+      const payload = { first_name: c_first.value, last_name: c_last.value, phone: c_phone.value, email: c_email.value };
+      try {
+        await fetch("/api/contacts", {
+          method:"POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload)
+        });
+        c_first.value = ""; c_last.value = ""; c_phone.value = ""; c_email.value = "";
+        loadContacts();
+      } catch(e){ console.error(e); alert("Error añadiendo contacto"); }
+    });
+
+    uploadVoice.addEventListener("click", async () => {
+  const files = voiceFiles.files;
+  if (!files.length) {
+    alert("Selecciona al menos un MP3");
+    return;
+  }
+  const form = new FormData();
+  for (const f of files) {
+    form.append("files", f); // ← clave: múltiples archivos
+  }
+  form.append("label", voiceLabel.value || "");
+  const res = await fetch("/api/upload-voice", { method: "POST", body: form });
+  const data = await res.json();
+  if (data.status === "ok") {
+    alert(`Voces subidas: ${data.saved.length}`);
+    voiceFiles.value = "";
+    voiceLabel.value = "";
+    loadVoices();
+  } else {
+    alert("Error: " + (data.error || JSON.stringify(data)));
+  }
+});
+      if (!voiceFile.files.length){ alert("Selecciona un MP3"); return; }
+      const form = new FormData();
+      form.append("file", voiceFile.files[0]);
+      form.append("label", voiceLabel.value || "");
+      try {
+        const res = await fetch("/api/upload-voice", { method:"POST", body: form });
+        const data = await res.json();
+        if (data.status === "ok"){ alert("Voz subida"); voiceFile.value = ""; voiceLabel.value = ""; loadVoices(); }
+        else alert("Error: " + (data.error || JSON.stringify(data)));
+      } catch(e){ console.error(e); alert("Error subiendo voz"); }
+    
+    locBtn.addEventListener("click", ()=>{
+      if (!navigator.geolocation){ alert("Geolocalización no disponible"); return; }
+      navigator.geolocation.getCurrentPosition((pos)=>{
+        latitude.value = pos.coords.latitude;
+        longitude.value = pos.coords.longitude;
+        map.classList.remove("hidden");
+        map.innerHTML = `<iframe width="100%" height="100%" frameborder="0" style="border:0"
+          src="https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}&z=15&output=embed" allowfullscreen></iframe>`;
+      }, (err)=>{
+        alert("Error: " + err.message);
+      }, { enableHighAccuracy:true });
+    });
+
+    // Inicialización
+    (async function(){ await loadProfile(); await loadContacts(); await loadVoices(); })();
+  </script>
+</body>
+</html>
